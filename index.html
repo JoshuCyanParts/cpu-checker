@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CPU・マザー対応チェッカー</title>
+<meta name="theme-color" content="#111820">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CPUチェック">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--fg:#1b1f24;--muted:#646d78;--line:#dde2e8;--acc:#1f6feb;
+--ok:#1a7f37;--okb:#e3f5e8;--bios:#9a6700;--biosb:#fff4d6;--part:#8250df;--partb:#f1eaff;--no:#cf222e;--nob:#fde8ea;
+--intel:#0068b5;--amd:#d1291b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1116;--card:#171b22;--fg:#e6edf3;--muted:#8d96a0;--line:#2b323c;--acc:#4493f8;
+--ok:#3fb950;--okb:#12261a;--bios:#d29922;--biosb:#2a2111;--part:#a371f7;--partb:#221a33;--no:#f85149;--nob:#2d1416;--intel:#4aa3ff;--amd:#ff6b5e}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px 0;padding-top:max(10px,env(safe-area-inset-top))}
+h1{font-size:17px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+h1 small{font-weight:400;color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:4px;max-width:760px;margin:0 auto}
+.tab{flex:1;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:9px 4px;border-bottom:3px solid transparent;cursor:pointer}
+.tab[aria-selected="true"]{color:var(--acc);border-color:var(--acc)}
+.hwrap{max-width:760px;margin:0 auto}
+main{max-width:760px;margin:0 auto;padding:12px 16px 60px}
+.sbox{display:flex;gap:6px;margin-bottom:10px}
+.sbox input{flex:1;min-width:0;font-size:17px;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
+.sbox input:focus{outline:none;border-color:var(--acc)}
+.sbox button{border:1.5px solid var(--line);background:var(--card);color:var(--muted);border-radius:10px;padding:0 14px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+.card.warn{border-left:4px solid var(--bios)}
+.card h3{margin:2px 0 2px;font-size:19px}
+.card h4{margin:14px 0 6px;font-size:14px;color:var(--muted)}
+.kicker{font-size:11px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.gen{margin:0 0 8px;font-weight:600}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.phead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sock{font-size:16px}
+.vend{font-size:11px;font-weight:800;padding:2px 7px;border-radius:5px;color:#fff}
+.vend.intel{background:var(--intel)}.vend.amd{background:var(--amd)}
+.spec{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0;font-size:13.5px}
+.spec dt{color:var(--muted)}.spec dd{margin:0}
+.cslist{display:flex;flex-direction:column;gap:6px}
+.csrow{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:9px}
+.csrow.ok{background:var(--okb)}.csrow.bios{background:var(--biosb)}.csrow.part{background:var(--partb)}.csrow.no{background:var(--nob);opacity:.8}
+.badge{font-size:12px;font-weight:800;white-space:nowrap}
+.badge.ok{color:var(--ok)}.badge.bios{color:var(--bios)}.badge.part{color:var(--part)}.badge.no{color:var(--no)}
+.names{font-size:13px;color:var(--muted);word-break:break-word}
+.notes{margin:12px 0 0;padding-left:18px;font-size:13.5px}
+.notes li{margin:3px 0}
+.alert{background:var(--nob);color:var(--no);padding:8px 10px;border-radius:8px;font-size:13.5px;font-weight:600}
+.link{margin-top:10px;background:none;border:0;color:var(--acc);font:inherit;font-weight:600;padding:4px 0;cursor:pointer}
+code{background:var(--bg);border:1px solid var(--line);padding:0 5px;border-radius:5px;font-size:13px}
+.grp{font-size:14px;color:var(--muted);margin:18px 0 4px}
+details.plat summary{cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap;list-style:none}
+details.plat summary::-webkit-details-marker{display:none}
+details.plat summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+details.plat[open] summary::after{content:"▴"}
+details.plat[open] summary{margin-bottom:8px}
+.tblwrap{overflow-x:auto;margin:10px 0;-webkit-overflow-scrolling:touch}
+.mx{border-collapse:collapse;font-size:13px;min-width:100%}
+.mx th,.mx td{border:1px solid var(--line);padding:6px 7px;text-align:center;vertical-align:middle}
+.mx tr:first-child th{font-size:12px;font-weight:600;background:var(--bg)}
+.mx th:first-child{text-align:left;min-width:130px}
+.mx td{font-size:17px;font-weight:800;min-width:56px}
+.mx td.ok{background:var(--okb);color:var(--ok)}.mx td.bios{background:var(--biosb);color:var(--bios)}.mx td.part{background:var(--partb);color:var(--part)}.mx td.no{background:var(--nob);color:var(--no)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;margin:6px 0}
+.legend span b{margin-right:3px}
+.cpuex p{margin:6px 0;font-size:13.5px}
+.tips h3{font-size:16px;margin:0 0 6px}
+.tips ul{margin:0;padding-left:18px}.tips li{margin:4px 0}
+.cmd{display:block;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:12.5px ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre;margin:4px 0}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:3px;gap:3px;margin-bottom:8px}
+.seg button{flex:1;border:0;background:none;color:var(--muted);font:inherit;font-weight:700;padding:9px 4px;border-radius:8px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--acc);color:#fff}
+.seg.vend2 button[data-vendor="intel"][aria-pressed="true"]{background:var(--intel)}
+.seg.vend2 button[data-vendor="amd"][aria-pressed="true"]{background:var(--amd)}
+#pickresult,.card{scroll-margin-top:110px}
+.step{font-weight:700;font-size:13px;color:var(--muted);margin:12px 0 4px}
+.pgroup{margin:8px 0 12px}
+.plabel{font-size:12.5px;font-weight:700;margin-bottom:5px}
+.gbtns{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.gbtns.cs{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));margin-bottom:6px}
+.gbtn,.cbtn{border:1.5px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:9px 10px;font:inherit;text-align:left;cursor:pointer;min-height:48px}
+.gbtn b{display:block;font-size:14.5px}.gbtn small{color:var(--muted);font-size:11.5px}
+.cbtn{text-align:center;font-weight:800;font-size:15px;padding:10px 4px}
+.gbtn.on,.cbtn.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.more{display:block;width:100%;border:1px dashed var(--line);background:none;color:var(--muted);font:inherit;padding:10px;border-radius:10px;cursor:pointer;margin-top:4px}
+.mbs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.mb{font-weight:800;font-size:14px;padding:2px 8px;border-radius:7px;border:1.5px solid currentColor;background:var(--card)}
+.csrow.ok .mb{color:var(--ok)}.csrow.bios .mb{color:var(--bios)}.csrow.part .mb{color:var(--part)}.csrow.no .mb{color:var(--no)}
+.models{display:flex;flex-direction:column;gap:5px;margin-top:6px}
+.mrow{display:flex;gap:6px;align-items:flex-start}
+.mbrand{flex:0 0 78px;font-size:11px;font-weight:800;color:#fff;background:var(--muted);text-align:center;padding:4px 2px;border-radius:6px;margin-top:2px}
+.mlist{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.mchip{font-weight:700;font-size:13px;padding:3px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line);color:var(--fg);font-family:inherit;cursor:default}
+button.mchip{cursor:pointer;min-height:32px}
+.mchip.hot{background:#fff4c2;border-color:#e0c453;color:#1b1f24}
+.mchip.noted{border:1.5px solid var(--no)}
+.mchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.alert.warnc{background:var(--biosb);color:var(--bios)}
+.nperf{width:100%;border-collapse:collapse;font-size:13px}
+.nperf th{text-align:left;font-size:11.5px;color:var(--muted);padding:4px 6px;border-bottom:2px solid var(--part)}
+.nperf td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
+.nperf td.nm{white-space:nowrap}.nperf td.nm b{display:block;font-size:15px}
+.nperf td.core{font-weight:800;color:var(--part);white-space:nowrap}
+.tier{font-size:10px;font-weight:800;color:#fff;background:var(--part);border-radius:4px;padding:1px 5px}
+.tier.i3{background:#4a1a78}
+.dec{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+.dk{flex:0 0 120px;text-align:center;font-weight:800;font-family:ui-monospace,Menlo,Consolas,monospace;background:color-mix(in srgb,var(--intel) 14%,var(--card));color:var(--intel);border-radius:6px;padding:3px 4px;font-size:13px}
+.dk.amd{background:color-mix(in srgb,var(--amd) 14%,var(--card));color:var(--amd)}
+.pm{font-size:11px;font-weight:600;color:var(--muted);margin-top:2px}
+.nperf{table-layout:fixed}.nperf th:nth-child(1){width:30%}.nperf th:nth-child(2){width:30%}
+.nperf td{overflow-wrap:anywhere}.nperf td.core{white-space:normal}.nperf td.nm{white-space:normal}.nperf td.nm b{font-size:14px}
+details.ref{margin-top:10px;font-size:13px}details.ref summary{cursor:pointer;color:var(--acc);font-weight:700}
+.alert.estc{background:#2e2608;color:#fde68a;border:2px dashed #facc15}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}
+/* ===== テーマ: ダーク（採用） ===== */
+/* A改: ダーク（見やすさ重視リメイク） */
+:root,:root:not([data-theme="light"]){--bg:#0d1218;--card:#161d26;--fg:#f1f5f9;--muted:#a7b4c2;--line:#2e3a48;--acc:#38d6f2;
+--ok:#4ade80;--okb:#13241a;--bios:#facc15;--biosb:#262009;--part:#c4a3ff;--partb:#211a33;--no:#ff7b7b;--nob:#2a1518;--intel:#5cc8ff;--amd:#ff8a8a}
+body{font-size:15.5px}
+header{background:#111820;border-color:#2e3a48}
+h1{font-size:18px;font-weight:800}
+h1 small{color:#38d6f2;border:1px solid #38d6f2;padding:0 7px;border-radius:99px;font-size:11px}
+.tab{color:#a7b4c2;font-size:15px}.tab[aria-selected="true"]{color:#38d6f2;border-color:#38d6f2}
+.seg{background:#161d26;border-color:#2e3a48}
+.seg button{color:#cbd5e1}
+.seg button[aria-pressed="true"],.seg.vend2 button[aria-pressed="true"]{background:#38d6f2!important;color:#06222a}
+.plabel{color:#38d6f2;font-size:13px;letter-spacing:.03em}
+.gbtn,.cbtn{background:#1b2430;border-color:#334155}
+.gbtn b{font-size:16px;color:#fff}.gbtn small{color:#a7b4c2;font-size:12px}
+.cbtn{font-size:16px;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.gbtn.on,.cbtn.on{background:#0f2f38;border-color:#38d6f2;box-shadow:0 0 0 2px #38d6f2 inset}
+.card{background:#161d26;border-color:#2e3a48}
+.card h3{font-size:21px;color:#fff}
+.csrow{border-left:5px solid currentColor;background:#1b2430!important}
+.csrow.ok{color:var(--ok)}.csrow.bios{color:var(--bios)}.csrow.part{color:var(--part)}.csrow.no{color:var(--no)}
+.csrow b{color:#fff}.csrow .muted{color:var(--muted)}
+.badge{font-size:13.5px}
+.mb{background:transparent;font-size:15px;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.mchip{background:#212b38;border-color:#3a4757;color:#f1f5f9;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:14px}
+.mchip.hot{background:#4a3c06;border-color:#facc15;color:#fff3b0}
+.mchip.noted{border-color:#ff7b7b}
+.mbrand{background:#334155;color:#e2e8f0}
+.alert{font-weight:700}
+.alert.warnc{background:#2e2608;color:#fde68a;border:1px solid #a16207}
+.spec dt{color:#8796a8}
+.legend{color:#cbd5e1}
+h1{white-space:nowrap}h1 small{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <h1>🧩 CPU・マザー対応チェッカー <small>オフライン対応</small></h1>
+    <nav class="tabs">
+      <button class="tab" data-tab="pick">選んで確認</button>
+      <button class="tab" data-tab="search">型番入力</button>
+      <button class="tab" data-tab="list">一覧表</button>
+      <button class="tab" data-tab="tips">現場Tips</button>
+    </nav>
+  </div>
+</header>
+<main>
+  <section id="tab-pick">
+    <div class="seg" role="group">
+      <button data-mode="cpu">CPUから</button>
+      <button data-mode="mb">マザーから</button>
+      <button data-mode="onboard">オンボード</button>
+    </div>
+    <div class="seg vend2" id="vendorbar" role="group">
+      <button data-vendor="intel">Intel</button>
+      <button data-vendor="amd">AMD</button>
+    </div>
+    <div class="legend"><span><b style="color:var(--ok)">○</b>対応</span><span><b style="color:var(--bios)">△</b>BIOS更新で対応</span><span><b style="color:var(--part)">？</b>板・メーカー次第</span><span><b style="color:var(--no)">×</b>非対応</span></div>
+    <div id="pickarea"></div>
+    <div id="pickresult"></div>
+  </section>
+
+  <section id="tab-search" hidden>
+    <div class="sbox">
+      <input id="q" type="text" placeholder="CPU型番 or チップセット（例: i5-8400 / B450）" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
+      <button id="clear" aria-label="クリア">✕</button>
+    </div>
+    <div class="legend"><span><b style="color:var(--ok)">○</b>対応</span><span><b style="color:var(--bios)">△</b>BIOS更新で対応</span><span><b style="color:var(--part)">？</b>板・メーカー次第</span><span><b style="color:var(--no)">×</b>非対応</span></div>
+    <div id="hint">
+      <div class="chips">
+        <button data-ex="i7-8700K">i7-8700K</button>
+        <button data-ex="i5-12400F">i5-12400F</button>
+        <button data-ex="Core Ultra 7 265K">Core Ultra 7 265K</button>
+        <button data-ex="Ryzen 5 5600X">Ryzen 5 5600X</button>
+        <button data-ex="Ryzen 7 9800X3D">Ryzen 7 9800X3D</button>
+        <button data-ex="B450">B450</button>
+        <button data-ex="H310">H310</button>
+        <button data-ex="PRIME B550M-A">PRIME B550M-A</button>
+        <button data-ex="Z790">Z790</button>
+      </div>
+      <p class="muted small">CPUを入れると使えるマザー（チップセット）、マザーの型番やチップセットを入れると使えるCPUが出ます。「8700K」「5600X」のように型番の数字だけでもOK。</p>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <section id="tab-list" hidden>
+    <div class="legend"><span><b style="color:var(--ok)">○</b>対応</span><span><b style="color:var(--bios)">△</b>BIOS更新で対応</span><span><b style="color:var(--part)">？</b>板・メーカー次第</span><span><b style="color:var(--no)">×</b>非対応</span></div>
+    <div id="list"></div>
+  </section>
+
+  <section id="tab-tips" class="tips" hidden>
+    <div class="card">
+      <h3>⚡ 秒速判別：チップセットの百の位</h3>
+      <div class="dec"><span class="dk">1●● / 2●●</span><span>Intel 第6・7世代（H110 / B250 など）LGA1151 v1</span></div>
+      <div class="dec"><span class="dk">3●●</span><span>Intel 第8・9世代（H310 / B360 / Z390）＝ G4900系・G5000系</span></div>
+      <div class="dec"><span class="dk">4●● / 5●●</span><span>Intel 第10・11世代（B460 / B560）＝ G5900系・G6000系</span></div>
+      <div class="dec"><span class="dk">6●● / 7●●</span><span>Intel 第12〜14世代（B660 / B760）＝ G6900・G7400・Processor 300</span></div>
+      <div class="dec"><span class="dk">8●●</span><span>Intel Core Ultra 200S（B860 / Z890）</span></div>
+      <div class="dec"><span class="dk">N●●● 系</span><span>オンボードCPU（BGA直付け・交換不可）</span></div>
+      <div class="dec"><span class="dk">末尾 T</span><span>省電力版。対応世代・ソケットは無印と同じ</span></div>
+      <div class="dec"><span class="dk amd">A/B/X 3●●〜5●●</span><span>AMD AM4（DDR4）。B450・B550 など</span></div>
+      <div class="dec"><span class="dk amd">A/B/X 6●● / 8●●</span><span>AMD AM5（DDR5）。B650・B850 など</span></div>
+      <p class="muted small">※ Intelの「B65/H61」(6シリーズ)、「H81/B85」(8シリーズ) など2桁は 第2〜4世代</p>
+    </div>
+    <div class="card">
+      <h3>🔍 CPU型番の調べ方</h3>
+      <ul>
+        <li>CPU表面（ヒートスプレッダ）の刻印を見る ※グリスを拭いてから</li>
+        <li>BIOS/UEFI画面（起動時 Del / F2）のトップに表示</li>
+        <li>Windows: タスクマネージャー →「パフォーマンス」→ CPU</li>
+      </ul>
+      <code class="cmd">Get-CimInstance Win32_Processor | select Name</code>
+    </div>
+    <div class="card">
+      <h3>🔍 マザーボード（チップセット）の調べ方</h3>
+      <ul>
+        <li>基板のシルク印刷（PCIeスロット間・メモリ横）に型番がある</li>
+        <li>型番にチップセット名が入っていることが多い<br><span class="small muted">例: ROG STRIX <b>B550</b>-F / <b>H310</b>CM-HDV / PRIME <b>Z790</b>-P → 検索欄に型番ごと入れてOK</span></li>
+        <li>メーカーPC（Dell/HP/富士通等）は独自型番。チップセットは仕様書で確認</li>
+      </ul>
+      <code class="cmd">Get-CimInstance Win32_BaseBoard | select Manufacturer,Product</code>
+      <code class="cmd">Get-CimInstance Win32_BIOS | select SMBIOSBIOSVersion,ReleaseDate</code>
+    </div>
+    <div class="card">
+      <h3>⚡ BIOS更新が必要（△）なとき</h3>
+      <ul>
+        <li>BIOS更新には基本「今のBIOSで動くCPU」が必要</li>
+        <li><b>CPU無しで更新できる機能</b>: ASUS「USB BIOS FlashBack」/ MSI「Flash BIOS Button」/ GIGABYTE「Q-Flash Plus」/ ASRock「BIOS Flashback」→ 背面のボタンとUSB端子を確認</li>
+        <li>箱に「Ryzen 5000 Ready」等のシールがあれば更新済み</li>
+        <li>BIOSバージョンはメーカーのCPUサポートリストと照合</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>👀 見た目で判別</h3>
+      <ul>
+        <li><b>CPU裏にピンがある</b> → AMD AM4以前（PGA）。<b>マザー側にピン</b> → Intel全般・AMD AM5（LGA）</li>
+        <li>LGA1700/1851は<b>長方形</b>、LGA115x/1200は<b>正方形</b></li>
+        <li>LGA1151 v1（6/7世代）とv2（8/9世代）は<b>形状が同じで非互換</b> → チップセットで判別</li>
+        <li>FM2とFM2+、TR4とsTRX4 も形状が似ているが非互換</li>
+        <li>メモリはDDR3/DDR4/DDR5で切り欠き位置が違い、物理的に挿さらない</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>⚠ よくあるハマりどころ</h3>
+      <ul>
+        <li>AM5の初回起動はメモリトレーニングで数分映らない → 電源を切らずに待つ</li>
+        <li>Intel「F」付き / Ryzen 5000以前の「G」無しは内蔵GPU無し → 画面が映らない原因に</li>
+        <li>LGA1700の板は DDR4版とDDR5版がある</li>
+        <li>AM4でクーラーを外す時、CPUが一緒に抜ける（スッポン）→ 少し温めてからひねって外す</li>
+        <li>CPU補助電源（4/8ピン）の挿し忘れ</li>
+      </ul>
+    </div>
+  </section>
+  <footer>データ: <span id="ver"></span> ／ 最終判断は各マザーボードメーカーのCPUサポートリストで確認してください</footer>
+</main>
+<script src="data.js"></script>
+<script src="parser.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
