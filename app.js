@@ -202,6 +202,14 @@
     let html = "";
     if (cpus.length > 1) html += `<p class="muted small">型番だけでは判別できないため候補を表示しています</p>`;
     const key = q.normalize("NFKC").toUpperCase().replace(/^.*?(G\d{3,4}T?|\d{3,5}[A-Z0-9]*)\s*$/, "$1");
+    cpus.forEach(r => {
+      // 「Pentium/Celeron G4900」→ 型番一覧から正しいブランド名に
+      const m = String(r.label).match(/^Pentium\/Celeron (G\d{3,4}[A-Z]?)$/);
+      if (m && r.gid && MODELS[r.gid]) {
+        const hit = Object.entries(MODELS[r.gid]).find(([, l]) => l.some(x => x.replace("*", "") === m[1]));
+        r.label = (hit ? hit[0] : "Pentium/Celeron") + " " + m[1];
+      }
+    });
     html += cpus.map(r => cpuCard(r, { model: MNOTES[key] ? key : null, checkKnown: true })).join("") + cs.map(chipsetCard).join("");
     if (!html) html = `<div class="card warn"><h3>見つかりません</h3><p>例: <code>i5-8400</code> <code>Ryzen 5 5600X</code> <code>B450</code> <code>Z790</code> のように入力してください。マザーボードは型番（例: PRIME B550M-A）をそのまま入れてもOKです。</p></div>`;
     box.innerHTML = html;

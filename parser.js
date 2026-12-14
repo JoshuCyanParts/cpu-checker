@@ -156,6 +156,10 @@
         if (r) out.push(r);
         return out;
       }
+      // ノート用 Celeron / Pentium（1037U, 4415Y 等）
+      if ((m = s.match(/(CELERON|PENTIUM)(?:\s*GOLD|\s*SILVER)?\s*(\d{3,4}[UYM]|[NJ]\d{4})\b/))) {
+        return [LAPTOP((m[1] === "CELERON" ? "Celeron " : "Pentium ") + m[2] + "（ノート・小型PC用）")];
+      }
       // Pentium / Celeron G
       if ((m = s.match(/\bG\s*-?\s*(\d{3,4})([A-Z]{0,2})\b/))) {
         const r = intelG(m[1], "Pentium/Celeron G" + m[1] + m[2], m[2]);
