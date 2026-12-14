@@ -130,8 +130,29 @@
     const cats = sel.more ? CAT_ORDER : ["main"];
     const moreBtn = `<button class="more" data-more="1">${sel.more ? "▲ HEDT・旧世代を隠す" : "▼ HEDT・旧世代も表示"}</button>`;
 
-    if (sel.mode === "cpu") {
-      box.innerHTML = `<p class="step">① 世代を選ぶ</p>` + plats(sel.vendor, cats).map(p => `
+    const BUDGET = /^(Celeron|Pentium|Pentium Gold|Intel Processor|Athlon|Athlon X4|A12|A10|A8)$/;
+    const budgetName = sel.vendor === "intel" ? "Celeron・Pentium" : "Athlon・Aシリーズ";
+    const brandBar = `<div class="seg brandbar" role="group"><button data-budget="0" aria-pressed="${!sel.budget}">世代から選ぶ</button><button data-budget="1" aria-pressed="${!!sel.budget}">${budgetName}</button></div>`;
+    if (sel.mode === "cpu" && sel.budget) {
+      const rows = [];
+      plats(sel.vendor, CAT_ORDER).forEach(p => p.cpus.slice().reverse().forEach(g => {
+        const m = MODELS[g.id]; if (!m) return;
+        const list = Object.entries(m).filter(([b]) => BUDGET.test(b));
+        if (!list.length) return;
+        rows.push(`<div class="brow"><div class="blabel"><b>${esc(genShort(g))}</b><span class="muted small">${esc(p.socket)}</span></div>
+          ${list.map(([brand, ms]) => `<div class="mrow"><span class="mbrand">${esc(brand)}</span><span class="mlist">${ms.map(x => {
+            const hot = x.startsWith("*"), n = x.replace("*", ""), on = sel.gid === g.id && sel.model === n;
+            return `<button class="mchip${hot ? " hot" : ""}${MNOTES[n] ? " noted" : ""}${on ? " on" : ""}" data-model="${esc(n)}" data-brand="${esc(brand)}" data-mgid="${g.id}">${esc(n)}</button>`;
+          }).join("")}</span></div>`).join("")}</div>`);
+      }));
+      box.innerHTML = brandBar + `<p class="step">① 型番を選ぶ <span class="muted small">（黄色=よく見る ／ 赤枠=注意あり）</span></p>` + rows.join("");
+      const p = sel.gid && gidPlat[sel.gid];
+      if (p && p.v === sel.vendor && sel.model) {
+        const label = (sel.brand && !sel.model.startsWith(sel.brand) ? sel.brand + " " : "") + sel.model;
+        out.innerHTML = `<p class="step">② 対応マザーボード</p>` + cpuCard({ pid: p.id, gid: sel.gid, label }, { model: sel.model }) + `<button class="more" data-totop="1">↑ 型番一覧に戻る</button>`;
+      } else out.innerHTML = "";
+    } else if (sel.mode === "cpu") {
+      box.innerHTML = brandBar + `<p class="step">① 世代を選ぶ</p>` + plats(sel.vendor, cats).map(p => `
         <div class="pgroup"><div class="plabel">${esc(p.socket)}</div><div class="gbtns">
         ${p.cpus.slice().reverse().map(g => `<button class="gbtn${sel.gid === g.id ? " on" : ""}" data-gid="${g.id}"><b>${esc(genShort(g))}</b><small>${esc(g.code)}</small></button>`).join("")}
         </div></div>`).join("") + moreBtn;
@@ -229,8 +250,11 @@
     if ((t = d("more"))) { sel.more = !sel.more; renderPick(); return; }
     if ((t = d("gid"))) { sel.gid = t.dataset.gid; sel.model = null; sel.brand = null; renderPick(); scrollTo("pickresult"); return; }
     if ((t = d("chip"))) { sel.chip = t.dataset.chip; renderPick(); scrollTo("pickresult"); return; }
+    if ((t = d("totop"))) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if ((t = d("budget"))) { sel.budget = t.dataset.budget === "1"; sel.model = null; renderPick(); return; }
     if ((t = d("model"))) {
-      const same = sel.model === t.dataset.model;
+      const same = sel.model === t.dataset.model && (!t.dataset.mgid || sel.gid === t.dataset.mgid);
+      if (t.dataset.mgid) sel.gid = t.dataset.mgid;
       sel.model = same ? null : t.dataset.model; sel.brand = same ? null : t.dataset.brand;
       renderPick(); scrollTo("pickresult"); return;
     }
